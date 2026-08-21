@@ -20,6 +20,26 @@ cd "${1:-$PWD}"
 APP="${APP:-<absolute path to the app whose node_modules holds the toolchain>}"
 ENTRY="${ENTRY:-journey.tsx}"
 
+# Still holding the template placeholder? Say so plainly — the node_modules guard below
+# would otherwise blame a missing install for a recipe that was simply never written.
+case "$APP" in
+  '<'*'>'|'') cat >&2 <<'MSG'
+journey-build.sh: this repo's build recipe has not been filled in yet.
+
+Nothing is broken and no dependency is missing — prd-pro-max ships no bundler on purpose,
+so the prototype compiles with the SAME toolchain the real app uses. One-time setup:
+
+  1. Find how this repo builds its UI (a single-file/demo/storybook target, esbuild in the
+     app's node_modules, Tailwind or another JIT CSS step, or plain server-rendered templates).
+  2. Edit this file: set APP and ENTRY, then uncomment ONE strategy (A-E) and the
+     "Assemble the self-contained HTML" block at the tail.
+  3. Delete the "not implemented yet" exit at the bottom.
+
+Full walkthrough: journey-prototype.md - "Build it with the repo's own toolchain".
+MSG
+    exit 1;;
+esac
+
 [[ -d "$APP/node_modules" ]] || { echo "journey-build.sh: no node_modules at $APP — install the app's deps first" >&2; exit 1; }
 [[ -f "$ENTRY" ]] || { echo "journey-build.sh: no entry $ENTRY" >&2; exit 1; }
 
