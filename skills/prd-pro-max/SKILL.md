@@ -1,7 +1,7 @@
 ---
 name: prd-pro-max
 version: 1.0.0
-description: Use when the user asks to write, improve, rewrite, or "make product-grade" a PRD, requirement, user story, or the description of a tracker ticket — or to research and validate a feature/change against the code before drafting requirements. Repo-, product- and project-agnostic: it resolves its own paths, discovers how the repo wants to be navigated, grounds every claim in the code, drafts locally first, and only writes to the tracker when explicitly asked. Offers a clickable journey prototype for UI changes and embeds current-vs-proposed UI screenshots in the PRD.
+description: 'Use when the user asks to write, improve, rewrite, or "make product-grade" a PRD, requirement, user story, or the description of a tracker ticket — or to research and validate a feature/change against the code before drafting requirements. Repo-, product- and project-agnostic: it resolves its own paths, discovers how the repo wants to be navigated, grounds every claim in the code, drafts locally first, and only writes to the tracker when explicitly asked. Offers a clickable journey prototype for UI changes and embeds current-vs-proposed UI screenshots in the PRD.'
 ---
 
 # prd-pro-max — research-grounded PRD authoring, in any repo
