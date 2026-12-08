@@ -45,9 +45,10 @@ bash skills/prd-pro-max/assets/workspace.sh --check
 
 ## What you get
 
-1. **A validation gate first.** It challenges the proposed solution against the code and stops
-   if it's wrong or incomplete. A polished PRD for the wrong solution is the failure this
-   exists to prevent.
+1. **Phases, each ending at your yes.** It frames the problem with you before reading code,
+   researches and brings back several options, settles every decision, drafts the
+   requirements, then designs the UI — and it challenges the proposed solution against the
+   code, stopping if it is wrong or incomplete. Say "fast track" to run it end to end.
 2. **A drafted PRD** at `prds/<KEY>-<slug>/PRD.md` inside the repo you ran it in.
 3. **For UI changes**, a clickable offline `journey.html` walking the real flow, plus paired
    current-vs-proposed screenshots embedded in the PRD.

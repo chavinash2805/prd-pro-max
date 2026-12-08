@@ -2,11 +2,11 @@
  * journey.shots.mjs — the PRD's screenshot list.
  *
  * Copy next to journey.html as `journey.shots.mjs`, then shoot:
- *   node "$HOME/.claude/skills/prd-pro-max/assets/shoot-journey.mjs" --dir <prd-folder>
+ *   node "$PRD_PRO_MAX_DIR/assets/shoot-journey.mjs" --dir <prd-folder>
  *
  * Each shot loads journey.html fresh, optionally flips the Current/Proposed switch,
  * drives the journey to a state, and writes screens/<name>.png.
- * Fields: name, caption, variant?, at?, selector?, viewport?, dark?
+ * Fields: name, caption, variant?, option?, at?, selector?, viewport?, dark?
  * `at` receives (page, contract) — use contract.navItem etc. to stay repo-neutral.
  *
  * Keep the list SHORT — 2 to 6 shots. The PRD wants the before/after pair for every

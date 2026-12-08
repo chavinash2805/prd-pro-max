@@ -4,7 +4,7 @@
 # Run this FIRST, from anywhere inside the target repo. Nothing else in this skill
 # hardcodes a path: every other script and every doc refers to what this prints.
 #
-#   eval "$(bash "$HOME/.claude/skills/prd-pro-max/assets/workspace.sh")"
+#   eval "$(bash "$PRD_PRO_MAX_DIR/assets/workspace.sh")"   # PRD_PRO_MAX_DIR: SKILL.md § Find this skill's folder
 #   bash workspace.sh --json      # same values as JSON
 #   bash workspace.sh --check     # preflight only, exit 1 if a hard tool is missing
 #

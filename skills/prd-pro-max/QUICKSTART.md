@@ -13,11 +13,17 @@ prd-pro-max vendors no dependencies. It uses what your machine already has:
 | Publishing to a ticket | Python 3.9+ | you ask it to push |
 | Archiving a PRD folder | `rsync` | it mirrors the folder |
 
-macOS and Linux natively; on Windows use WSL or Git Bash. Check what you have — this
-reports and never blocks:
+macOS and Linux natively; on Windows use WSL or Git Bash. The commands below use
+`$PRD_PRO_MAX_DIR` for the skill's folder; this finds it, whichever agent installed it:
 
 ```bash
-bash ~/.claude/skills/prd-pro-max/assets/workspace.sh --check
+for d in "${PRD_PRO_MAX_DIR:-}" ~/.agents/skills/prd-pro-max ~/.claude/skills/prd-pro-max ~/.codex/skills/prd-pro-max; do [ -f "$d/SKILL.md" ] && echo "$d" && break; done
+```
+
+Check what you have — this reports and never blocks:
+
+```bash
+bash "$PRD_PRO_MAX_DIR/assets/workspace.sh" --check
 ```
 
 It prints the version in its header. Every runner also takes `--version`, and
@@ -32,9 +38,13 @@ so you can tell "not built yet" from "broken".
    your repo commits them (they are product docs) or ignores them (they hold research
    notes and screenshots that may quote real data). Either is fine; the preflight tells
    you which way the repo currently sits.
-3. **Expect to be challenged.** The skill validates your proposed solution against the
-   code *before* drafting, and stops to tell you if it is wrong or incomplete. That gate
-   is the point — a polished PRD for the wrong solution is the failure it exists to prevent.
+3. **Expect to be asked, then challenged.** It works in phases and stops for your yes at
+   each one: it frames the problem with you before reading any code, then researches and
+   brings back several options, then settles every open decision with you, then drafts the
+   requirements, then designs the UI. It stops to tell you if your proposed solution is wrong
+   or incomplete — a polished PRD for the wrong solution is the failure it exists to prevent.
+   Want it end to end with no stops? Say "fast track"; it marks the decisions it made alone
+   so you can override them by number.
 4. **Read the draft** at `prds/<KEY>-<slug>/PRD.md`. No code in it, by design: behaviour
    and outcomes only.
 5. **If it touches the UI**, say yes to the journey prototype. You get a clickable offline
@@ -45,7 +55,7 @@ so you can tell "not built yet" from "broken".
 ## Publishing, once per machine
 
 ```bash
-python3 ~/.claude/skills/prd-pro-max/assets/jira-push.py --check-credentials
+python3 "$PRD_PRO_MAX_DIR/assets/jira-push.py" --check-credentials
 ```
 
 It looks in your environment (all the usual variable names), `~/.config/prd-pro-max/credentials`,
@@ -79,8 +89,8 @@ re-deriving it.
 
 ## What the QA gate means
 
-`qa-journey.mjs` exits **0** clean, **1** on a real failure, **3** when the journey simply
-has not been written yet. A red `TODO(journey)` on a fresh prototype is expected: the
+`qa-journey.mjs` exits **0** clean, **1** on a real failure, **2** on a setup error (no
+browser, folder or built HTML), **3** when the journey simply has not been written yet. A red `TODO(journey)` on a fresh prototype is expected: the
 template ships failing so a prototype cannot be called done with an unwalked flow.
 
 ## Where things are
@@ -88,6 +98,10 @@ template ships failing so a prototype cannot be called done with an unwalked flo
 | | |
 |---|---|
 | `SKILL.md` | the workflow the agent follows |
+| `phase-1-brainstorm.md` … `phase-4-ux-prototype.md` | one file per phase, read when it starts |
+| `revisions.md` | review comments, test findings, line edits |
+| `jira-push.md` | the push, the size limit, the Markdown subset |
+| `doc-review.md` | optional review in a Claude Doc (Claude Docs connector only) |
 | `QUICKSTART.md` | this file |
 | `prd-template.md` | the PRD section skeleton |
 | `ux-craft.md` | how the proposed UI gets designed (start at §0 — the product register) |

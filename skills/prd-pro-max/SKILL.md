@@ -1,510 +1,227 @@
 ---
 name: prd-pro-max
-version: 1.0.0
-description: 'Use when the user asks to write, improve, rewrite, or "make product-grade" a PRD, requirement, user story, or the description of a tracker ticket — or to research and validate a feature/change against the code before drafting requirements. Repo-, product- and project-agnostic: it resolves its own paths, discovers how the repo wants to be navigated, grounds every claim in the code, drafts locally first, and only writes to the tracker when explicitly asked. Offers a clickable journey prototype for UI changes and embeds current-vs-proposed UI screenshots in the PRD.'
+version: 1.2.0
+description: 'Use when the user asks to write, improve, rewrite, or "make product-grade" a PRD, requirement, user story, or the description of a tracker ticket — or to brainstorm, explore or validate a feature/change against the code before drafting requirements — or to answer a reviewer''s comments on a PRD ticket. Repo-, product- and project-agnostic: it resolves its own paths, discovers how the repo wants to be navigated, and grounds every claim in the code. Works in gated phases (frame the problem → research + options → iterate solutions → baseline requirements → UX + prototype), or end to end without stops when the user explicitly says "fast track". Drafts locally and only writes to the tracker when explicitly asked; offers a clickable journey prototype for UI changes and embeds current-vs-proposed UI screenshots in the PRD.'
 ---
 
-# prd-pro-max — research-grounded PRD authoring, in any repo
+# prd-pro-max — research-grounded PRDs, in any repo, in four phases
 
 ## Core principle
 
-A good PRD is **product-out but code-validated**: every claim about current behaviour, the
-problem, and feasibility is checked against the actual code first — but the finished PRD
-contains **zero code, file names, function names, or class names**. You research like an
-engineer and write like a product manager.
+**Product-out, code-validated.** Every claim about current behaviour, the problem and feasibility is checked against the code; the finished PRD contains **zero code, file, function or class names**. Research like an engineer, write like a PM.
 
-Three non-negotiables:
-1. **Never draft the PRD before validating the problem AND the proposed solution against
-   the code.** A confident PRD built on a misread of the system is worse than no PRD.
-2. **If the proposed solution is wrong, incomplete, or has a hidden trap, STOP and tell the
-   user — with a corrected alternative — before writing.** Do not quietly "fix" it inside
-   the PRD, and do not write a PRD around a broken proposal.
-3. **Local first, always. Never touch Jira unless the user explicitly asks.** The
-   deliverable is a file on disk in the repo's drafts folder. Pushing to a ticket is a
-   separate, opt-in step.
+Non-negotiables:
+1. **Phases run in order, and each ends at the user's sign-off.** Frame the problem → research + options → iterate solutions → baseline requirements → UX + prototype. Never research before the problem is framed, never draft requirements before the solution is approved, never design screens before the baseline is approved. The one exception is **fast track** (below), and only when the user asks for it by name.
+2. **A wrong, incomplete or trapped proposal is said out loud**, with a corrected alternative — never quietly fixed inside the PRD, and never a PRD written around it.
+3. **Local first. No tracker writes of any kind until the user explicitly asks for the push.** Reading is fine. Holds in every mode, including review rounds. Never ask for an API token in chat.
 
-## When to use
+**When to use:** "improve / rewrite the description of \<any ticket key\>", "write a PRD for \<feature\>", "understand how X works and turn this into a proper PRD", any raw user story that needs to become build-ready requirements, or reviewer comments on a PRD ticket. **Not for:** implementation, code review, or design docs that *should* carry technical detail.
 
-- "Improve / rewrite the description of \<any ticket key\>"
-- "Write a PRD for \<feature\>", in any repo or product
-- "Understand how X works and turn this requirement into a proper PRD"
-- Any raw user story / one-liner that needs to become build-ready requirements
+## The phases
 
-**Not for:** implementation, code review, or design docs that *should* contain technical
-detail. This skill produces product requirements only.
+Load each phase file **when that phase starts**, not before. Each phase writes its output into the PRD folder and updates `status.md`, so a phase can start in a fresh session from the folder alone.
+
+| Phase | Read | Output in `$D` | Gate — the user… |
+|---|---|---|---|
+| **1a. Frame the problem** (no code yet) | `phase-1-brainstorm.md` § 1a | `notes.md` § Problem | agrees the problem statement |
+| **1b. Research + options** | `phase-1-brainstorm.md` § 1b | `notes.md` § Options, § Code | picks 1–2 directions |
+| **2. Iterate solutions** | `phase-2-solution.md` | `notes.md` § Solution (decisions only) | approves the solution |
+| **3. Baseline requirements** | `phase-3-requirements.md` (+ `prd-template.md`, `jira-push.md` § Markdown subset + § Size limit) | `PRD.md` without detailed UX | approves the baseline |
+| **4. UX + prototype** | `phase-4-ux-prototype.md` (+ `ux-craft.md`; `journey-prototype.md` only if a prototype is built) | §7 design, `journey.html`, `screens/` | is ready to push |
+| Review in a Claude Doc (optional, Claude Docs connector only) | `doc-review.md` | an editable doc, one tab per ticket, screenshots included | edits or comments, then asks for the push |
+| Push | `jira-push.md` | ticket description + attachments | explicitly asked |
+
+Phase 1b **always produces several options**, even when the ticket names a solution and the code confirms it — the named solution is one of the options. Phase 4 is skipped for a PRD with no UI change.
+
+"Signed off" means an explicit yes to that gate's question. A reply that answers a different question, or trails off, is not one — ask again. Each pass is recorded in `status.md` as one `signoff:` line — gate, date, the user's words — and the lines accumulate across gates.
+
+Ask questions with the agent's structured-question tool where it has one (up to four per round, the recommended answer first), otherwise as a short numbered list.
+
+## Fast track — only when the user says so
+
+Runs every phase end to end with **no gates**, stopping just before the push. Only when the user explicitly asks ("fast track", "fast-track <KEY>"). Never offer it, never infer it from a ticket looking simple.
+
+What changes, phase by phase:
+- **1a Problem** — framed by the agent alone from the ticket, no question round.
+- **1b Research + options** — research as usual; options as usual; the agent picks its recommendation.
+- **2 Solution** — every open question decided with its recommended default. Each such line in `notes.md` § Solution ends `(auto)`.
+- **3 Requirements** — as usual: template, code stripped, size check, title proposal.
+- **4 UX + prototype** — only if there is a UI change. Prototype yes. Legacy-stack screen → keep the existing design. Layout options are built and judged by the agent: it picks one and logs it in `notes.md` § UX decisions as `(auto)`. Critique pass and all QA as usual; no review rounds.
+- **Finish** — humanizer once, `--budget --lint`, archive, `status.md` → `phase: done — fast track, awaiting review`.
+
+**It stops early only for** a ticket proposal that is wrong or trapped (non-negotiable 2), or a scope that is two tickets. It says which, with the corrected alternative, and waits.
+
+**The final report is one review pack**, so the user can check everything at once:
+1. Problem statement (one sentence) and the option chosen, with the ones rejected in a line each.
+2. Every `(auto)` decision, numbered `A1, A2…`, so the user can override by number.
+3. PRD path, budget, proposed title.
+4. If a prototype was built: open the contact sheet and the prototype, and list the layout picked.
+5. The offer: review in a Claude Doc (`doc-review.md`, only with that connector), or go straight to the push. The doc is built only on a yes.
+
+Overrides re-enter like revisions (`revisions.md` § Line edits; UI changes as phase 4 work), then the PRD waits for the push. Fast track never pushes.
+
+Other entry points (read `revisions.md`): **review comments** on a pushed PRD, **test findings**, **line edits** to an existing PRD. They re-enter at phase 3 (requirement changes) or phase 4 (UI changes).
+
+## Starting any session
+
+**1. Find this skill's folder.** Every command in this skill and its companion files writes the folder as `$PRD_PRO_MAX_DIR`. Resolve it once per session:
+
+```bash
+for d in "${PRD_PRO_MAX_DIR:-}" ~/.agents/skills/prd-pro-max ~/.claude/skills/prd-pro-max ~/.codex/skills/prd-pro-max; do [ -f "$d/SKILL.md" ] && echo "$d" && break; done
+```
+
+It prints the folder; use that real path in place of `$PRD_PRO_MAX_DIR` in every later command — shell variables do not carry between commands. Nothing printed → the skill is installed somewhere else: set `PRD_PRO_MAX_DIR` to that folder and run it again.
+
+**2. Resolve the workspace.** Nothing in this skill hardcodes a path. From inside the target repo:
+
+```bash
+A="$PRD_PRO_MAX_DIR/assets"
+eval "$(bash "$A/workspace.sh")"
+# → PRD_WORKSPACE  repo root (git toplevel, else the cwd)
+#   PRD_REPO       repo folder name — namespaces the archive
+#   PRD_DRAFTS     where PRD folders go (<repo-root>/prds by default)
+#   PRD_ARCHIVE    durable mirror for this repo
+#   PRD_CHROME     browser for the journey runners
+```
+
+Re-run the `eval` in each command or substitute the literal values once you have them. `PRD_DRAFTS` is **`<repo-root>/prds`** — override with `PRD_DRAFTS_DIR` or `draftsDir` in `.prd-pro-max/config.json`. The preflight reports whether git ignores it and does not decide for you: committing PRDs is legitimate and so is ignoring them, but a PRD folder holds research notes and screenshots that can quote real customer data, so make it a deliberate per-repo choice the first time and say which one you made.
+
+**3. Discover how the repo wants to be navigated** — once per repo, before any research:
+
+```bash
+bash "$A/discover-repo.sh"
+```
+
+It lists the repo's agent/contributor convention files, any prebuilt code index (with how stale it is), the docs entry points, the monorepo topology, and the **product register signals** (`ux-craft.md` §0). **Read what it names before researching anything** — a repo's own `CLAUDE.md` / `AGENTS.md` frequently prescribes a research order, and that order wins over anything in this skill. Nested convention files apply to their subtree.
+
+**4. Fetch the ticket** if a key is given, read-only, with whatever tracker tool the agent has (an Atlassian MCP server, a CLI): full fields and comments. **Take the project key from what the user gave you** — any `<PROJECT>-<number>` is valid; never infer a key from habit, and never push to a key you reconstructed rather than read. Capture verbatim: story, stated problem, proposed solution, existing criteria.
+
+**5. Find the folder.** `D="$PRD_DRAFTS/<KEY>-<kebab-headline>"`; one folder per ticket; `NOKEY-<headline>` until a key exists — on getting a key rename the folder **and** rebuild the prototype. **If the folder is missing, check the archive before starting over** (`prd-archive.sh list`). Working files sit beside `PRD.md`: `status.md`, `notes.md`, journey sources, shot list, `qa-artifacts/`. `notes.md` is the one working-notes file, sections in this order: **§ Problem**, **§ Options** (phase 1), **§ Code** (branch/commit header, flags, `file:line`, test data), **§ Solution** (phase 2), **§ UX decisions** (phase 4); it is never pushed. If `status.md` exists, read it and resume at the phase it names — do not redo finished phases.
+
+**6. Name the session** if it is worth naming: the model cannot invoke slash commands, so say it in one line and let the user type `/rename <KEY>-<short-requirement>`. Never block on it.
+
+`status.md` is five lines overwritten at every gate, plus the accumulating `signoff:` lines (and a `doc:` line when a Claude Doc exists), which are kept:
+```
+phase: 2 — iterate solutions (in progress)
+commit: <short sha researched against>
+approved: direction B (reuse the existing export flow)
+next: decide where the result opens; edge cases for archived items
+updated: <date>
+signoff: G1 <date> "<user's words>"
+signoff: G2 <date> "<user's words>"
+```
+
+## Code research — shared by every phase
+
+- **Start from a current checkout.** `git fetch`, and say which branch and commit you researched against (the default branch unless the user names another). Record the commit in `status.md` and `notes.md` § Code.
+- **Follow the repo, in this order**, from what `discover-repo.sh` found:
+  1. **The repo's own rules.** A convention file that prescribes a research order, a preferred index, or which docs are authoritative beats every generic habit, including the rest of this list.
+  2. **The freshest prebuilt index, if there is one** — a knowledge graph, a GitNexus index, a generated wiki, `llms.txt`, ctags, a repomix dump. Go concept → nodes/pages → files, then **confirm every hit in the source**: an index tells you *where*, never what the code does today. Check its staleness first — an index older than HEAD answers confidently and wrongly; if nothing is fresh, treat it as absent. Never read a huge index file whole; query it.
+  3. **Parallel search agents, one per subsystem**, where the agent supports them and the repo's rules allow them — asked for *user-facing behaviour + exact UI labels/terms + flags and defaults + file:line*, not code dumps, under ~400 words. The default when the repo has no index, and the fastest route for breadth even when one exists. If a result fails (error, no file:line, "could not find" on something load-bearing), re-run that one on a stronger model and say so in one line.
+  4. **Glob/grep last**, scoped to the packages the topology says are relevant.
+- **Confirm load-bearing claims yourself** (a default, a gate, a validation rule) by reading the exact lines. Summaries are lossy; a wrong summary becomes a wrong requirement.
+- Code locations, flags and test data go into `notes.md` § Code as you find them — never into `PRD.md`.
+- "How are A and B connected" questions: trace the actual end-to-end path rather than reading each end in isolation.
+
+## Archive — a working folder is not durable storage
+
+The PRD body survives on the ticket once pushed. The research notes, the prototype sources and the shot list exist nowhere else, and a folder inside a repo is one `git clean -fdx`, one branch switch or one impatient `rm -rf` away from gone. Mirror the folder to `$PRD_ARCHIVE` — outside the repo, namespaced per repo — **at the end of phase 3, after every prototype build round, and after the push**:
+
+```bash
+bash "$A/prd-archive.sh" save    "$D"          # or just the slug
+bash "$A/prd-archive.sh" list
+bash "$A/prd-archive.sh" restore <KEY>-<slug>
+```
+
+It is `rsync --delete`, so re-running is idempotent and cheap; `qa-artifacts/` is excluded. After a restore, rebuild the prototype: an archived `journey.html` may predate the last source edit.
 
 ## Prerequisites — nothing to install
 
-This skill vendors **no dependencies**. The journey runners drive an already-installed
-Chrome over the DevTools Protocol and audit accessibility with the host project's axe-core
-when the repo has one, else a built-in subset. There is no `node_modules`, no `npm install`,
-no browser download.
-
-Everything below is **optional and feature-scoped** — drafting a PRD needs none of it. Run
-the preflight; it reports what is present, names the install command for what is not, and
-never blocks:
+This skill vendors **no dependencies**. The journey runners drive an already-installed Chrome over the DevTools Protocol and audit accessibility with the host project's axe-core when the repo has one, else a built-in subset. No `node_modules`, no `npm install`, no browser download. Everything is **optional and feature-scoped** — drafting a PRD needs none of it. The preflight reports what is present and never blocks:
 
 ```bash
-bash "$HOME/.claude/skills/prd-pro-max/assets/workspace.sh" --check
+bash "$PRD_PRO_MAX_DIR/assets/workspace.sh" --check
 ```
 
 | Need | For | Only when |
 |---|---|---|
 | Node 22+ | the journey runners (built-in WebSocket) | the PRD changes a screen |
 | Chrome / Chromium / Edge / Brave | journey QA + screenshots | the PRD changes a screen |
-| Python 3.9+ | publishing to the tracker | the user asks you to push |
+| Python 3.9+ | `--budget --lint`, publishing to the tracker | drafting checks, and the push |
 | `rsync` | mirroring a PRD folder to the archive | archiving |
 | bash | the shell helpers — macOS/Linux, or Windows via WSL/Git Bash | always |
 
-If something needed is missing, say so once with the command to install it and carry on with
-the parts that do work — never abandon the PRD over an absent optional tool. A human-facing
-`QUICKSTART.md` sits next to this file, and `CHANGELOG.md` records what changed in each
-version (and, under Unreleased, the gaps that are known rather than forgotten).
-
-The version is declared in this file's frontmatter and read from there by everything else:
-`node assets/version.mjs`, `--version` on each runner, and the preflight header. **MAJOR is
-reserved for a breaking change to what other repos have committed** — the `.prd-pro-max/`
-directory, its config keys, or the `data-journey-*` selector contract.
-
----
-
-## Workflow
-
-### 0. Resolve the workspace (first thing, every run)
-
-Nothing in this skill hardcodes a path. Run this from inside the target repo and use the
-values it prints for the rest of the run:
-
-```bash
-A="$HOME/.claude/skills/prd-pro-max/assets"
-eval "$(bash "$A/workspace.sh")"
-# → PRD_WORKSPACE  repo root (git toplevel, else the cwd)
-#   PRD_REPO       repo folder name — namespaces the archive
-#   PRD_DRAFTS     where PRD folders go
-#   PRD_ARCHIVE    durable mirror for this repo
-#   PRD_CHROME     browser for the journey runners
-```
-
-Shell state does not persist between commands, so either re-run the `eval` in each command
-or substitute the literal values once you have them.
-
-`PRD_DRAFTS` is **`<repo-root>/prds`** — one obvious place per repo, at the root, findable
-by someone who has never heard of this skill. The preflight reports whether git ignores it
-and does not decide for you: committing PRDs is legitimate (they are product docs) and so
-is ignoring them, but a PRD folder holds research notes, prototype sources and screenshots
-that can quote real customer data, so make it a deliberate per-repo choice the first time
-and say which one you made. Override the location with `PRD_DRAFTS_DIR`.
-
-Then find out how this repo wants to be navigated — once per repo, before any research:
-
-```bash
-bash "$A/discover-repo.sh"
-```
-
-It lists the repo's agent/contributor convention files, any prebuilt code index (with how
-stale it is), the docs entry points, the monorepo topology, and the **product register
-signals** (platform, auth, localisation, data density, design system, analytics — see
-`ux-craft.md` §0). **Read what it names before researching anything** — a repo's own `CLAUDE.md` / `AGENTS.md` frequently prescribes a
-query-resolution order, and that order wins over anything in this skill. Nested convention
-files apply to their subtree; the one nearest the code you are reading is the most specific.
-
-Naming the session helps a long run stay findable, but the model cannot invoke slash
-commands. If it is worth naming, say so in one line and let the user type
-`/rename <KEY>-<short-requirement>`. Never block on it.
-
-### 1. Intake the requirement
-- Given a ticket key, fetch it (`mcp__mcp-atlassian__jira_get_issue`, include comments +
-  rendered fields). Given text, use it directly.
-- **Take the project key from what the user gave you.** Any `<PROJECT>-<number>` is valid;
-  this skill is not tied to one project, board or product. Never infer a key from habit,
-  and never push to a key you reconstructed rather than read.
-- Capture verbatim: the user story, the stated problem, the proposed solution, and any
-  existing acceptance criteria. Note the service(s)/app(s) implied.
-
-### 2. Research the code
-Do **not** grep the whole codebase blindly, and do not assume any particular index exists.
-Work from what `discover-repo.sh` (step 0) actually found, in this order:
-
-1. **The repo's own rules.** If a convention file prescribes a query-resolution order, a
-   preferred index, or which docs are authoritative, follow it. It beats every generic
-   habit, including the rest of this list.
-2. **The freshest prebuilt index, if there is one** — a knowledge graph
-   (`graphify-out/graph.json` and friends), a GitNexus index, a generated wiki, `llms.txt`,
-   a ctags/`TAGS` file, a repomix dump. Go concept → nodes/pages → files, then **confirm
-   every hit in the source**: an index tells you *where*, never what the code does today.
-   Check its staleness first — the discovery output flags an index older than HEAD, and a
-   stale index answers confidently and wrongly. If nothing is fresh, treat it as absent.
-3. **Parallel `Explore` subagents** — one per subsystem — asked for *user-facing behaviour
-   + exact UI labels/terms + file:line*, not code dumps. This is the default when the repo
-   has no index, and it is also the fastest route for breadth even when one exists: it
-   keeps your context lean and returns conclusions.
-4. **Glob/Grep last**, scoped to the packages the topology says are relevant.
-5. For "how are A and B connected" / cross-service flow questions, trace the actual
-   end-to-end path rather than reading each end in isolation.
-
-Goal: be able to state the **current behaviour** precisely and locate where the change
-lands — enough to judge feasibility and correctness.
-
-### 3. Pin the EXACT problem statement
-Restate the problem in one sentence, grounded in what the code actually does today. Vague
-tickets usually hide a precise defect (e.g. "the knowledge base is rendered once before the
-agent loop and reused unchanged across every turn"). Find that precise version.
-
-### 4. Validate the proposed solution — the critical gate
-Interrogate the proposal against the code and against domain/protocol/provider realities:
-- Does it actually solve the pinned problem, or only a symptom?
-- Does it fit the existing architecture, or fight it?
-- **Reuse over reinvent:** is there an existing platform capability, UX pattern or term to
-  reuse (an existing condition builder, an existing config surface)? Prefer it and name it.
-- Edge cases, protocol constraints, interactions with other tickets, backward compatibility.
-
-**If the proposal is correct** → proceed to draft.
-**If it is wrong or incomplete** → surface it now: what's wrong, why, and a concrete
-corrected alternative. Use `AskUserQuestion` if a decision is genuinely theirs. Get
-sign-off before drafting.
-
-### 5. Draft the PRD locally — product-only
-
-**Always write to disk first:**
-
-```
-$PRD_DRAFTS/<TICKET-KEY>-<kebab-headline>/PRD.md
-```
-
-- One folder per ticket, named `<KEY>-<kebab-case-headline>`. Derive the headline from the
-  *rewritten* product-grade title, not the vague original. No key yet (unticketed feature)?
-  Use `NOKEY-<kebab-headline>` and rename once a key exists.
-- The main file is always `PRD.md`, and it stays **Jira-description-compatible Markdown** —
-  authored under the formatting rules in step 6 so it can be pushed unchanged. Anything not
-  Jira-safe (local file links, diagrams, notes) goes in sibling files.
-
-Use `prd-template.md` in this skill directory as the section skeleton. Write for a
-product/eng-lead reader. Reuse the product's real terminology (the exact UI labels and
-concept names found in step 2) so the PRD maps cleanly to what exists. **Strip all code:**
-no file paths, function/class names, DTO fields, or language. Behaviour, not implementation.
-
-Report the file path when done, plus the proposed title rewrite as before → after (as text
-— do not apply it).
-
-#### Archive it — a working folder is not durable storage
-
-The PRD body survives on the ticket once pushed. The research notes, the prototype sources
-and the shot list exist nowhere else, and a folder inside a repo is one `git clean -fdx`,
-one branch switch or one impatient `rm -rf` away from gone — more so when it is git-ignored,
-since then nothing in git remembers it existed.
-
-Mirror the folder to `$PRD_ARCHIVE` — outside the repo, namespaced per repo, untouched by
-anything in it — **after writing the PRD, after building the prototype, and after pushing
-to Jira**:
-
-```bash
-bash "$A/prd-archive.sh" save    "$PRD_DRAFTS/<KEY>-<slug>"   # or just the slug
-bash "$A/prd-archive.sh" list
-bash "$A/prd-archive.sh" restore <KEY>-<slug>
-```
-
-It is `rsync --delete`, so re-running is idempotent and cheap. `qa-artifacts/` is excluded
-(one QA run regenerates it). **If a PRD folder is missing, check the archive before
-rebuilding anything** — and after a restore, rebuild the prototype: an archived
-`journey.html` may predate the last source edit.
-
-#### The Jira title must be SHORT
-
-The `summary` field is a **one-line label in a backlog row**, not a summary of the PRD. That
-work is done by §1 of the document. Rules:
-
-- **≤ 70 characters. Hard ceiling 80.** Count them before proposing it; Jira truncates the
-  rest in board and list views, so a long title is invisible where it is actually read.
-- **One clause.** Name the change and stop. No `so that…`, no `in order to…`, no `which
-  allows…` — the justification lives in the PRD.
-- **No colon-plus-explanation** and **no prefixes** — not `PRD:`, `[Feature]`,
-  `Enhancement -`, or the service name unless it genuinely disambiguates.
-- Sentence case, no trailing period. Lead with the verb or the object, whichever a reader
-  scans for.
-
-Good — `Refresh the knowledge base on every agent turn` (44)
-Good — `Let reviewers reopen a draft after a validation error` (52)
-Bad — `Refresh the knowledge base on every agent turn so the model sees updated rule content instead of a stale snapshot rendered once before the loop begins` (150 — this is §1, not a title)
-Bad — `PRD: Decision agent for voice — enable agentic handling of voice-initiated cases end to end` (91, prefixed, two clauses)
-
-If it will not fit, the title is trying to carry the *reason*. Cut the reason.
-
-### 6. If the PRD touches the UI — design it, then offer a journey prototype
-
-Whenever the requirement involves any UI interaction, new/changed screen, drawer, modal or
-nav change: **ask the user** (via `AskUserQuestion`) whether to build a clickable journey
-prototype in the same PRD folder. Only build on a yes.
-
-**Design the proposed UI before authoring it — read `ux-craft.md` in this skill directory
-first, starting with its §0.** Nothing in that file is universal: density, motion, guidance,
-how much invention is allowed and whether the primary input is a keyboard or a thumb all
-follow from the **product register** — internal operator tool, business self-serve, consumer
-app, public/marketing, or developer-facing. Derive it from the high-level artifacts the
-discovery step surfaced (convention files, README, docs index, register signals) — **not by
-reading feature source**, which tells you what renders and not who is on the other side of
-it. Register is per *surface*, not per repo. If the signals are genuinely ambiguous, ask with
-`AskUserQuestion` instead of guessing: a screen aimed at the wrong person survives review
-because nothing about it looks broken. Name the register on the first line of §7.
-
-With the register named, design the screens: whatever the prototype shows is what gets
-built, so they are a design decision, not an illustration. The five-line UX brief (the
-human, the one verb, the focal element, frequency, what it must not become), reuse over
-invention, the full state set (empty, loading, validation error, failure, success,
-permission, 0/1/many, long content — plus the register's own additions, such as offline and
-RTL for a consumer app or roles and tenant scoping for self-serve), the copy for every label
-/ button / error, and the path through it by the register's primary input. Those decisions go
-into **§7 of the PRD**, not only into the prototype — a decision that exists only in the
-pixels gets re-litigated in the sprint.
-
-The content replicates the **real end-user journey starting from the app's home page and
-its real navigation** — not a design-system showcase. prd-pro-max ships the procedure and the
-QA gates, not a shell or a bundler: those are discovered from the repo, so the prototype
-compiles against the versions the real app uses. Full instructions:
-**`journey-prototype.md`** in this skill directory.
-
-**A UI PRD shows the UI.** Once the prototype is built, shoot its screenshots and embed them
-in `PRD.md`: the **current state in §2** and the **proposed state in §7**, paired on the same
-screen with the same data, every image captioned with what to notice and the requirement it
-demonstrates. The prototype renders both because the journey holds a `current`/`proposed`
-variant (journey-prototype.md rule 10), so the "before" is the code-read current screen, not
-a strawman — and no running app, backend or login is needed for either.
-
-```bash
-D="$PRD_DRAFTS/<KEY>-<slug>"
-cp "$A/journey-shots-template.mjs" "$D/journey.shots.mjs"   # once, then fill in
-node "$A/qa-journey.mjs"    --dir "$D" --build              # build + QA first
-node "$A/shoot-journey.mjs" --dir "$D"                      # → $D/screens/*.png + screens.md
-```
-
-2–6 images total — the attached `journey.html` is the full walkthrough; the PRD images are
-what a reviewer actually sees in the ticket. Re-shoot after every prototype edit.
-
-### 7. Jira — only on explicit request
-
-**Do not update Jira as part of drafting.** Fetching a ticket (step 1) is read-only and
-fine; writing is not. Push only when the user says so ("update the ticket", "push it to
-Jira", "sync \<KEY\>").
-
-**One command does the whole push** — attachments, inline screenshots, description, title:
-
-```bash
-P="$A/jira-push.py"
-python3 "$P" --check-credentials                        # once per machine
-python3 "$P" <KEY> "$D" --dry-run                       # builds the ADF, uploads nothing
-python3 "$P" <KEY> "$D" --summary "Short one-clause title" --attach journey.html
-python3 "$P" <KEY> "$D" --verify                        # round-trip check
-```
-
-It reads `PRD.md`, attaches every `screens/*.png` it references plus anything in
-`--attach`, converts the document to ADF, and PUTs it. Confirm the exact issue key first
-(never push to a key you inferred loosely), then report what changed.
-
-**Credentials** resolve from `JIRA_URL` / `JIRA_USERNAME` / `JIRA_API_TOKEN`, else
-`~/.config/prd-pro-max/credentials`, else an interactive prompt. If none are available the
-script exits with instructions — **ask the user to run `--save-credentials` themselves in a
-terminal**. Never ask for an API token in chat: it is a password and the transcript is not
-the place for it.
-
-- **`--summary`** is the short one-liner from step 5, **≤70 chars**; the script hard-fails
-  above 80. Show before → after in your report.
-- **`--attach journey.html`** whenever a prototype was built. The PRD's UI story is only
-  reviewable if the reader can click it, and the built HTML is self-contained and offline.
-  Attach the **built `journey.html` only** — never the prototype sources, the QA artifacts,
-  or `PRD.md` (the PRD *is* the description; a duplicate file invites drift).
-- **Rebuild + re-run QA before pushing.** An attachment is a published artifact; a stale or
-  QA-failing HTML is worse than none. If QA has a hard failure, say so and attach nothing.
-- The local `./journey.html` line in §7 is rewritten to the attachment pointer
-  automatically — a local path means nothing to a reader.
-- Re-running **reuses** already-uploaded images via `.jira-media.json`, so a second push
-  does not litter the ticket with duplicates. Other attachments (`--attach`) are *not*
-  deduplicated: re-uploading the same filename adds a second copy, so mention the previous
-  one is superseded or ask first.
-- Pushing to the ticket authorizes these attachments; they are part of the same request,
-  not a separate remote op.
-
-#### Why the screenshots go up as ADF, not Markdown
-
-A Markdown `![alt](screens/01-….png)` in a description renders as a **broken image**: the
-Markdown→ADF converter has no idea that filename is an attachment on the issue. Jira itself
-supports inline images fine — the description just has to carry an ADF `mediaSingle` node.
-The chain the script implements (Jira Cloud):
-
-1. `POST /rest/api/3/issue/{key}/attachments` → numeric attachment id.
-2. `GET /rest/api/3/attachment/content/{id}` **with redirects disabled** → `303`, and the
-   `Location` header is `https://api.media.atlassian.com/file/<mediaId>/binary?token=…`.
-   That UUID is the mediaId — it is *not* the numeric attachment id and appears nowhere in
-   the attachment REST object, so this redirect is the only route to it.
-3. Build `mediaSingle` wrapping
-   `media {type:"file", id:<mediaId>, collection:"", alt, width, height}`. `collection` is
-   the empty string; there is no collection to look up.
-4. `PUT /rest/api/3/issue/{key}` with the whole description as ADF.
-
-Do not go back to pushing the description as Markdown to save a step. Inline screenshots are
-the difference between a reviewer seeing the change and a reviewer reconstructing it from
-prose, and emitting ADF ourselves is also what keeps literal identifiers intact.
-
-#### Markdown the emitter understands
-
-The built-in converter handles the subset `prd-template.md` produces: `#`–`######` headings,
-paragraphs, `-` bullet lists, `1.` ordered lists, pipe tables, `---` rules, and inline
-`**bold**`, `*italic*`, `` `code` `` and `[links](url)`. Text is carried **verbatim**, so a
-literal `+` survives and `_` is not read as emphasis.
-
-Still true, because they are Markdown-level, not converter-level:
-
-- **Never put a blank line between list items** — ordered or bulleted. A blank line ends the
-  list and starts a new one, which restarts the numbering at 1. Items must be consecutive
-  lines.
-- **Number ordered lists explicitly** (`1.` `2.` `3.`).
-- **Keep each list item to one paragraph.** If an item needs two, fold it into one
-  sentence-run or promote it to its own `###` sub-heading.
-- Blank line **before** the first item and **after** the last — just not between them.
-- Do not emit Jira wiki markup (`h2.`, `{code}`, `*bold*`); the source stays Markdown.
-- **Not supported: nested lists, blockquotes, fenced code blocks, and images anywhere other
-  than on their own line.** The template emits none of these; if you add one it degrades to
-  plain text rather than being dropped, but check the `--dry-run` ADF before pushing.
-
-Correct:
-```
-1. First item, one paragraph.
-2. Second item, one paragraph.
-3. Third item.
-```
-Broken (renders as 1. 1. 1.):
-```
-1. First item.
-
-2. Second item.
-```
-
-**Always run `--verify` after pushing.** It re-fetches the description and checks the inline
-media count matches, that no raw `![…]` survived, and that the tables came back.
-Round-tripped ordered lists appear as all `1.` in the raw ADF — that is ADF's
-representation, not a bug; Jira renders them 1, 2, 3. Don't "fix" it.
-
-The same script covers ad-hoc uploads with no PRD involved — omit the folder:
-`python3 "$P" <KEY> --attach path/to/file.pdf`.
-
-## PRD sections — use `prd-template.md`
-
-The full section skeleton lives in `prd-template.md` in this skill directory:
-
-- summary → background/current behaviour (with a concrete "before" example) → problem
-  statement (+ why it matters + one-liner) → goals & success metrics (incl. no-regression) →
-  proposed behaviour (validated) → scope/non-goals (the one home for deferred work, each
-  with a reason) → requirements (numbered, all of them required — no priority tags) → UX &
-  key flows → illustrative before/after examples → acceptance criteria (numbered; Gherkin
-  for critical behaviour) → test-case table → assumptions/dependencies/open-questions/
-  unverified → rollout/migration/backward-compat.
-
-Right-size every time: short sections for small changes, expanded for big/risky ones. Follow
-best PRD practice; the template is a baseline, not a ceiling.
-
-## Rules & red flags
-
-- **Zero code in the PRD.** If a sentence names a file, function, class or field → rewrite
-  it as behaviour. (The requirement's own observable structure — e.g. message ordering — is
-  product-observable and allowed; internal names are not.)
-- **Don't invent terms.** If the product already calls it "Condition Group" / "Handover
-  To", use that.
-- **Don't skip the validation gate.** Drafting before step 4 is the most common failure —
-  it produces a polished PRD for the wrong solution.
-- **Don't overclaim.** What you couldn't verify goes in Assumptions as "to confirm", not
-  asserted as fact.
-- **Never write to Jira unprompted.** Running the skill on a ticket key authorizes
-  *reading* it, nothing more. The ticket update waits for an explicit ask.
-- **Never ask for a Jira API token in chat.** Point the user at `--save-credentials`.
-- **Decide once whether PRD folders are committed or ignored, and say which.** They hold
-  research notes and screenshots that can quote real customer data. Either choice is fine;
-  drifting into one by accident is not.
-- **No project, product or repo is baked in.** Take the ticket key from the user, the paths
-  from `workspace.sh`, the research order from the repo's own convention files, and the
-  journey's stack from the repo. If you find yourself typing a project key or a path from
-  memory, stop.
-- **`PRD.md` stays Jira-pushable.** Keep the Markdown inside the subset the converter
-  understands (step 7) even while it's local-only, so pushing later is one command, not a
-  rewrite.
-- **Screenshots go inline, never as "attached as x.png" pointers.** `jira-push.py` emits
-  ADF media nodes so the images render in the description itself. A pointer line makes the
-  reviewer hunt the attachments strip, which is the review the screenshots exist to prevent.
-- **Don't build a UI prototype unasked** — offer it, wait for the yes.
-- **Never let the Jira title run long.** ≤70 chars, one clause, no prefix, no "so that". If
-  it does not fit, you are putting the reason in the title — cut the reason, not the meaning.
-- **No priority tags on requirements.** Every requirement in §6 is required. Anything
-  optional is a §4 Non-goal with a reason (or a follow-up ticket) — never a
-  `(Should)`/`(Could)` line that engineering has to interpret.
-- **No id scheme on requirements either.** A plain numbered list, and acceptance criteria
-  and test cases carry no back-reference. Two id systems on one line (`2. (R3) …`) read as
-  noise, and Jira renders ordered lists with its own numbering anyway, so a hand-maintained
-  id would drift from what the ticket displays.
-- **Name the register before designing anything.** Derive it from the repo's high-level
-  docs and the discovery signals, never from reading feature code, and never from the last
-  repo you worked in. Density, motion, guidance, invention budget and primary input all hang
-  off it, so an unnamed register means five decisions were made by reflex.
-- **Don't draw the proposed UI before designing it.** Jumping to "a drawer with three
-  fields" without the `ux-craft.md` brief produces a screen that is plausible and wrong —
-  and a screenshot everyone approves. Reuse the app's existing pattern, decide every state,
-  and write the copy; a state you never drew is a state nobody builds.
-- **A UI PRD without a current/proposed screenshot pair is unfinished.** Once a prototype
-  exists, shooting the images is two commands — skipping it leaves the reviewer
-  reconstructing today's screen from memory, which is exactly the misreading the prototype
-  was built to prevent. Every image captioned; every proposed shot paired with its current
-  counterpart on the same screen and data (a genuinely new screen is the one exception, and
-  the caption says so).
-- **Never fabricate UI the PRD doesn't change.** Render the structure of out-of-scope
-  screens/tabs/panels (removing them misrepresents the product) but not their contents — a
-  short "not changed by this PRD" placeholder instead of invented blocks. A reviewer reads
-  every pixel as the current product, so a guessed detail becomes a requirement nobody
-  agreed to. Realistic sample data inside an in-scope screen is not fabrication; a surface
-  you mocked up from memory is. See `journey-prototype.md` rule 9.
-- **Never hardcode a path.** Everything comes from `workspace.sh`. A path baked into a
-  command is the bug that makes this skill single-machine.
+If something needed is missing, say so once with the command to install it and carry on with the parts that do work. `QUICKSTART.md` is for humans; `CHANGELOG.md` records each version and the known gaps. The version lives in this file's frontmatter and is read from there by everything else (`node assets/version.mjs`, `--version` on each runner, the preflight header). **MAJOR is reserved for a breaking change to what other repos have committed** — the `.prd-pro-max/` directory, its config keys, or the `data-journey-*` selector contract.
+
+## Token discipline
+
+- **Never read a PNG during build/QA/shoot loops.** QA output is the gate. `shoot-journey.mjs` writes `qa-artifacts/contact-sheet.png` (every shot, downscaled, captioned) — look at that one image once per shoot round; open a full-size PNG only for a defect the sheet cannot show.
+- **Batch prototype edits**: one build + one QA + one shoot per batch of changes, never per tweak. No shoot until QA is clean.
+- Run the build/QA/shoot loop and the push inline. Report pass/fail, paths and failures — not logs.
+- `--budget --lint` runs at the points the phase files name, not after every edit.
+- Read companion files once per session; don't re-read a file whose content is already in context.
+
+## Rules and red flags — stop if you catch yourself
+
+**Content**
+- A file, function, class, DTO or internal field name in `PRD.md` — rewrite as behaviour; park the detail in `notes.md` § Code. External contracts (HTTP headers, status codes, a caller's payload, vendor wire formats) are allowed; the product's own services, classes and schemas are not.
+- Security states the property ("tampering is detected"), never the mechanism, unless a third party must reproduce it.
+- Inventing a term the product already has a name for.
+- Overclaiming: what you could not verify goes in §11 as "to confirm", not asserted as fact.
+- Priority tags (`(Should)`) or an id scheme (`R3`) on requirements — `prd-template.md` §6. Optional means a §4 Non-goal.
+- Parking an open question in the PRD instead of asking it (phase 2), or, in fast track, instead of deciding it as `(auto)`.
+- Background, assumptions and rollout sprawling. A PRD whose first screen is a subsystem tour has buried the requirements.
+- Reporting a PRD that has not been through the humanizer and a final `--budget --lint`.
+
+**Process**
+- Starting a phase before the previous gate was passed, or writing requirements around a proposal you know is broken.
+- Checking the code before the problem statement is agreed (phase 1a), outside fast track.
+- Presenting only one option in phase 1b.
+- Running fast track without the user asking for it by name, or pushing at the end of one.
+- Pushing while Claude Doc edits or comments are not yet synced into `PRD.md`, or pushing from the doc instead of `PRD.md` (`doc-review.md` § Before the push).
+- Any tracker write without an explicit ask. A story point or any sizing field — ever; points are the developer's estimate, and the PRD never proposes a size.
+- A ticket title over 70 characters, or one carrying the reason (`so that…`).
+- **A project, product or repo baked in.** Take the ticket key from the user, the paths from `workspace.sh`, the research order from the repo's own convention files, and the journey's stack from the repo. If you find yourself typing a project key or a path from memory, stop.
+- **Deciding by accident whether PRD folders are committed or ignored.** Either is fine; say which.
+
+**UI**
+- Designing a screen without naming the register (`ux-craft.md` §0) — derived from the repo's docs and discovery signals, never from feature code, never from the last repo you worked in.
+- Drawing the proposed UI before the UX brief and the full state set.
+- Building a prototype nobody said yes to, or a UI PRD with a prototype but without paired current/proposed screenshots, each captioned.
+- Fabricating UI the PRD does not change: out-of-scope screens render as "not changed by this PRD" placeholders, never invented content (`journey-prototype.md` rule 9).
+- Screenshots as "attached as x.png" pointers instead of inline images.
+- Reading screenshots one by one, or rebuilding after every small edit.
+- Showing the user a UX round the skill could have caught itself: wrong entry screen, a scope-check flag, an off-product look, no critique pass.
+- Polishing one layout round after round instead of offering 2–3 options first (phase 4 step 4).
+- A UX decision made in a round that is not in `notes.md` § UX decisions and §7 by the next build.
 
 ## Quick reference
 
-| Step | Action | Tool |
-|------|--------|------|
-| Preflight | tools, drafts dir, browser, deps | `assets/workspace.sh --check` |
-| Resolve paths | workspace · drafts · archive · chrome | `eval "$(bash assets/workspace.sh)"` |
-| Discover the repo | conventions · indexes (+staleness) · docs · topology | `assets/discover-repo.sh` |
-| Intake | Fetch ticket | `jira_get_issue` (include comments) |
-| Locate code | repo's rules → fresh index → Explore → grep | whatever `discover-repo.sh` found |
-| Breadth research | user-facing behaviour + labels per subsystem | parallel `Explore` subagents |
-| Draft | Section skeleton → `$PRD_DRAFTS/<KEY>-<slug>/PRD.md` | `prd-template.md` |
-| Pick the register | signals → operator / self-serve / consumer / marketing / developer | `ux-craft.md` §0 |
-| Design the proposed UI | UX brief → reuse → full state set → copy → checks | `ux-craft.md` §1–§7 |
-| UI flow (opt-in) | discover stack → author shell → build → QA | `journey-prototype.md` |
-| Screenshots (UI PRDs) | current in §2, proposed in §7, captioned + paired | `assets/shoot-journey.mjs` |
-| Publish (opt-in) | attachments + inline screenshots + description + title | `assets/jira-push.py` (`--dry-run` → push → `--verify`) |
-| Protect | mirror outside the repo, every time it changes | `assets/prd-archive.sh save` |
+| Need | Command / file |
+|---|---|
+| Skill folder | the lookup in § Starting any session → `$PRD_PRO_MAX_DIR` |
+| Preflight | `bash $PRD_PRO_MAX_DIR/assets/workspace.sh --check` |
+| Paths | `eval "$(bash $PRD_PRO_MAX_DIR/assets/workspace.sh)"` |
+| Discover the repo | `bash $PRD_PRO_MAX_DIR/assets/discover-repo.sh` |
+| Budget + lint | `python3 $PRD_PRO_MAX_DIR/assets/jira-push.py --budget --lint "$D"` |
+| Build + QA | `node $PRD_PRO_MAX_DIR/assets/qa-journey.mjs --dir "$D" --build` |
+| Shoot | `node $PRD_PRO_MAX_DIR/assets/shoot-journey.mjs --dir "$D"` → `screens/`, `qa-artifacts/contact-sheet.png` |
+| Archive | `bash $PRD_PRO_MAX_DIR/assets/prd-archive.sh save "$D"` |
+| Doc review (optional) | `doc-review.md` |
+| Push | `jira-push.md` (only on an explicit ask) |
+| Review / tests / edits | `revisions.md` |
+| Section skeleton | `prd-template.md` |
+| Register, states, copy | `ux-craft.md` |
 
-**Per-repo knowledge lives in `<repo-root>/.prd-pro-max/`**, written once and worth committing —
-it is what stops the second person re-deriving the stack or inheriting a copy that predates a
-bundler upgrade:
+**Per-repo knowledge lives in `<repo-root>/.prd-pro-max/`**, written once and worth committing — it stops the next person re-deriving the stack:
 
 | File | Holds |
 |---|---|
 | `config.json` | `draftsDir`, `register` (+`registerNote`), `devices` — the machine-readable choices |
-| `stack.md` header | the skill version that derived it, so a stale note is visible |
-| `stack.md` | which app, bundler, design system, import depth, and why |
+| `stack.md` | which app, bundler, design system, import depth, and why — headed with `prd-pro-max <version>` and the date |
 | `journey-build.sh` | how this repo compiles a prototype (a PRD folder may override) |
 | `journey.contract.mjs` | selector overrides, if the app needs them |
 
-`config.json` is how a repo's decisions reach everyone rather than living in one person's
-environment: `draftsDir` moves the PRD folders, and `register` drives which devices the
-journey is QA'd and shot on (`ux-craft.md` §0 → `assets/devices.mjs`). A consumer-register
-repo is judged on a phone by default — real emulation, with touch and device pixel ratio,
-not a narrow desktop window.
+`register` drives which devices the journey is QA'd and shot on (`ux-craft.md` §0 → `assets/devices.mjs`): a consumer-register repo is judged on a phone by default — real emulation, with touch and device pixel ratio. **Stamp what you write:** a `stack.md` several releases behind is the first thing to re-check when a build breaks.
 
-**QA exit codes:** `0` clean · `1` a real failure · `3` the journey has not been written yet.
-Report `3` as "not set up", never as a regression.
-
-**Stamp what you write.** Put `prd-pro-max <version>` and the date in the header of
-`.prd-pro-max/stack.md` when you create or revise it — a discovery note whose version is
-several releases behind is the first thing to re-check when a build breaks. Get the version
-from `node assets/version.mjs`, or read it off the preflight header.
-
-**Before pushing, lint the Markdown:** `python3 assets/jira-push.py <KEY> "$D" --lint`. It
-names anything outside the converter's subset (nested lists, fenced blocks, blockquotes,
-inline images mid-sentence, a blank line between ordered-list items) instead of letting it
-degrade to plain text on the ticket. `--dry-run` and the push print the same warnings.
+**QA exit codes:** `0` clean · `1` a real failure · `2` setup error (no browser, folder or built HTML) · `3` the journey has not been written yet. Report `2` and `3` as "not set up", never as a regression.

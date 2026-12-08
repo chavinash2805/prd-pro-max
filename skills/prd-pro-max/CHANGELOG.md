@@ -12,9 +12,11 @@ The version is declared in `SKILL.md`'s frontmatter and read from there by
 `assets/version.mjs`; nothing duplicates it. Check it with:
 
 ```bash
-node ~/.claude/skills/prd-pro-max/assets/version.mjs
-bash ~/.claude/skills/prd-pro-max/assets/workspace.sh --check   # prints it in the preflight
+node "$PRD_PRO_MAX_DIR/assets/version.mjs"
+bash "$PRD_PRO_MAX_DIR/assets/workspace.sh" --check   # prints it in the preflight
 ```
+
+`$PRD_PRO_MAX_DIR` is the skill's folder — SKILL.md § Starting any session finds it.
 
 ---
 
@@ -22,17 +24,12 @@ bash ~/.claude/skills/prd-pro-max/assets/workspace.sh --check   # prints it in t
 
 Known gaps, recorded so they are not rediscovered:
 
-- **No distribution channel.** The skill lives in a personal `~/.claude/skills/`, so a
-  second person cannot install it and cannot receive fixes. This is the open blocker for
-  firm-wide use — an in-repo `.claude/skills/` copy or a plugin/marketplace entry.
 - **`assets/cdp.mjs` is young.** 375 lines of Chrome DevTools Protocol driver, exercised so
   far only against hand-authored HTML. Run it against a real design-system prototype before
   a second team depends on it.
 - **House style is not configurable.** "Every requirement is required, no priority tags, no
   requirement IDs" is stated as a rule. Teams with formal traceability requirements will
   need it as a setting rather than a law.
-- **`prd-template.md` §8 prescribes payments/risk example domains**, which is the wrong
-  vocabulary outside that product area.
 - **No confidentiality guidance** for screenshots or research notes that may quote real
   customer data. The tooling reports whether the drafts folder is git-ignored; it says
   nothing about what to mask.
@@ -41,7 +38,88 @@ Known gaps, recorded so they are not rediscovered:
 - **Jira Cloud only.** Jira Server/Data Center uses different auth and a different
   attachment model; the inline-image pipeline is Cloud-specific by design.
 
+- **The archive still defaults to `~/.claude/prd-pro-max-archive/`.** It works under any
+  agent, but the name says Claude. Moving it would orphan existing archives, so it waits for a
+  migration step (`PRD_ARCHIVE_ROOT` overrides it today).
+- **The Claude Doc review (`doc-review.md`) needs the Claude Docs connector.** Other agents
+  skip it; the Markdown flow is complete without it.
+
 ---
+
+## [1.2.0] — 2026-12-08
+
+The workflow is now **phased with sign-offs**, and the PRD, UX and push guidance carries the
+review-driven upgrades below. Nothing committed in other repos changes (`.prd-pro-max/`,
+config keys and the `data-journey-*` contract are as they were), so this is MINOR.
+
+### Added
+
+- **Gated phases**, one file each, loaded when the phase starts: `phase-1-brainstorm.md`
+  (frame the problem with the user before reading code; then research, existing evidence and
+  3–5 options including "do nothing"), `phase-2-solution.md` (rabbit-hole sweep, toggle
+  audit, assumptions rated by importance and evidence, every open question resolved with a
+  recommended answer, red-team pass), `phase-3-requirements.md` (STE-80 drafting rules,
+  requirement → goal → criterion trace, budget twice, humanise once, title rules) and
+  `phase-4-ux-prototype.md` (layout options first, a critique grid with Nielsen heuristics and
+  0–4 severity before every round, numbered review rounds, logged UX decisions).
+- **`status.md` and `notes.md`** in each PRD folder, so a phase can resume in a fresh session,
+  with one `signoff:` line per gate.
+- **Fast track** — every phase end to end with no gates, only when the user asks for it by
+  name; decisions it made alone are marked `(auto)` and listed in one review pack.
+- **`revisions.md`** — answering reviewer comments (validate each claim against the code, one
+  decision table, closure check), test findings, and line edits.
+- **`doc-review.md`** — an optional review copy in a Claude Doc, screenshots included, synced
+  back into `PRD.md` before the push. Only for agents with the Claude Docs connector.
+- **`jira-push.md`** — the push, split out of SKILL.md, plus the size-limit costs per shape and
+  the ADF image contract.
+- **`jira-push.py --budget`** — serialized-ADF size by shape and by section, offline, with the
+  cut advice when over. `--lint` now also checks STE-80 (sentence cap, slop words,
+  `is X-ed by` passives) and both run without an issue key or credentials.
+- **`shoot-journey.mjs`**: `qa-artifacts/contact-sheet.png` (every shot on one image),
+  `--only a,b,c` with a `round-sheet.png` for a review round, and `option` shots for layout
+  options.
+- **`prd-template.md`**: §1 "Changes live outcomes", a full §4 metric line (rate, baseline,
+  target and why, checkpoint, hit / in-between / missed) with a counter-metric and an
+  instrumentation rule, a 21-state §7 set in table and list form, a per-input spec in Labels &
+  copy, criteria written the way testers check, a §12 rollout with stages, guardrail, flag end
+  and who is told, and one cut order for the budget.
+- **`ux-craft.md`**: nearest existing page and layout options (§2a, §2b), pick-don't-recall and
+  colour-never-alone (§2), the expanded state set with loading thresholds, validation timing,
+  timed out, cancelled, changed by someone else, limit reached, saved-not-yet-live and
+  interrupted (§3), focus rules and status announcements (§6), the deletion pass,
+  steps-to-value, prediction, trunk, zoom, entry, scope and user's-eye checks (§7), and a
+  Nielsen heuristic pass with a trade-off table (§7a).
+
+### Changed
+
+- **The skill finds its own folder** with a lookup (`PRD_PRO_MAX_DIR`, then `~/.agents`,
+  `~/.claude`, `~/.codex` skills) instead of assuming `~/.claude/skills/prd-pro-max`, so it
+  runs under any agent.
+- **No agent-specific tool names** in the instructions: tickets are read with whatever tracker
+  tool the agent has, questions use the agent's question tool where it has one.
+- **`jira-push.py` sizes inline screenshots** (`width`/`height` on `media`, a 760px pixel width
+  on `mediaSingle`), so Jira renders them full width instead of as small cards; it drops
+  everything above the first `## ` heading; it refuses an over-limit description before
+  uploading anything; and it writes the media ledger after each upload.
+- `prd-template.md` §8 no longer names payments/risk domains as the examples.
+
+### Fixed
+
+- The restore hint in `prd-archive.sh` points at the installed skill folder instead of a
+  hardcoded `~/.claude` path.
+
+## [1.1.0] — 2026-11-01
+
+### Added
+
+- **Composition rules in `ux-craft.md` §4** — focal weight, say it once, the result outweighs
+  its context, space follows the task, no focus-ring-as-pointer, platform conventions stay;
+  plus copy-that-fits and sentence case (§5), feedback/result ordering and "only what changed"
+  motion (§6), and the result and fresh-eye checks (§7). Adapted from Stageshow by Benji Taylor
+  (MIT), keeping only what holds for a prototype of the real product.
+- **Screenshot rules in `journey-prototype.md` Step 7** — read a shot at the size the tracker
+  shows it (add a panel crop when the full page is unreadable), shoot the settled result state,
+  a fresh page per width.
 
 ## [1.0.0] — 2026-08-21
 

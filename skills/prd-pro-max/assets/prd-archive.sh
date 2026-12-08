@@ -75,7 +75,7 @@ case "$cmd" in
     rsync -a "$src/" "$dest/"
     echo "restored $slug → $dest"
     echo "  rebuild the prototype before trusting journey.html — the archived copy may predate the last source edit:"
-    echo "  node \"\$HOME/.claude/skills/prd-pro-max/assets/qa-journey.mjs\" --dir \"$dest\" --build"
+    echo "  node \"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/qa-journey.mjs\" --dir \"$dest\" --build"
     ;;
   *)
     echo "usage: prd-archive.sh {save <folder>|list|restore <slug>}" >&2

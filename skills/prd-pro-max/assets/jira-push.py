@@ -3,6 +3,7 @@
 jira-push.py — publish a PRD to a Jira issue: attachments, INLINE screenshots,
 description, and (optionally) the title, in one command.
 
+    python3 jira-push.py --budget --lint <prd-folder>          # offline: size + Markdown + STE-80
     python3 jira-push.py ABC-123 <prd-folder> --dry-run
     python3 jira-push.py ABC-123 <prd-folder> \
         --summary "Short one-clause title" --attach journey.html
@@ -252,6 +253,9 @@ def auth_header(user: str, token: str) -> str:
     return "Basic " + b64encode(f"{user}:{token}".encode()).decode()
 
 
+# Jira caps a rich-text field at 32,767 characters of SERIALIZED ADF -- not visible text.
+ADF_LIMIT = 32767
+
 TIMEOUT = int(os.environ.get("PRD_HTTP_TIMEOUT", "30"))
 
 
@@ -342,11 +346,34 @@ def para(text: str) -> dict:
 
 
 IMG = re.compile(r"^!\[(?P<alt>[^\]]*)\]\((?P<src>[^)]+)\)\s*$")
+
+# Jira sizes a screenshot from the ADF, not from the file: a `media` node without
+# `width`/`height` has no intrinsic size to lay out, so the renderer falls back to a small
+# fixed card and the screenshot becomes unreadable. `mediaSingle.width` + `widthType:pixel`
+# is the rendered width; the pair on `media` is the file's real pixel size, which is what
+# preserves the aspect ratio. Both are required — see jira-push.md.
+MEDIA_RENDER_WIDTH = 760  # the widest a Jira description column renders without cropping
+
+
+def png_size(path: Path) -> tuple[int, int] | None:
+    """(width, height) from a PNG IHDR, or None if it is not a readable PNG."""
+    try:
+        head = path.read_bytes()[:24]
+    except OSError:
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 ROW = re.compile(r"^\|(.+)\|\s*$")
 
 
-def md_to_adf(md: str, media_for) -> list[dict]:
-    """media_for(src) -> mediaId or None. Only images on their own line are supported."""
+def md_to_adf(md: str, media_for, base_dir: Path | None = None) -> list[dict]:
+    """media_for(src) -> mediaId or None. Only images on their own line are supported.
+
+    base_dir is where the image srcs resolve from; it is read for each image's intrinsic
+    pixel size. Without it the nodes still emit, just unsized -- which is the small-image
+    failure mode, so callers that have a folder must pass it.
+    """
     nodes: list[dict] = []
     lines = md.split("\n")
     i = 0
@@ -374,21 +401,28 @@ def md_to_adf(md: str, media_for) -> list[dict]:
         if m:
             mid = media_for(m.group("src"))
             if mid:
+                src = m.group("src")
+                size = png_size(base_dir / src) if base_dir else None
+                media_attrs = {
+                    "type": "file",
+                    "id": mid,
+                    "collection": "",
+                    "alt": m.group("alt"),
+                }
+                single_attrs: dict = {"layout": "center"}
+                if size:
+                    media_attrs["width"], media_attrs["height"] = size
+                    # Never upscale a shot past its own pixels — a 720px-wide detail crop
+                    # blown up to 760 renders soft.
+                    single_attrs["width"] = min(MEDIA_RENDER_WIDTH, size[0])
+                    single_attrs["widthType"] = "pixel"
+                else:
+                    print(f"  ! no PNG size for {src} — Jira will render it at its small default")
                 nodes.append(
                     {
                         "type": "mediaSingle",
-                        "attrs": {"layout": "center"},
-                        "content": [
-                            {
-                                "type": "media",
-                                "attrs": {
-                                    "type": "file",
-                                    "id": mid,
-                                    "collection": "",
-                                    "alt": m.group("alt"),
-                                },
-                            }
-                        ],
+                        "attrs": single_attrs,
+                        "content": [{"type": "media", "attrs": media_attrs}],
                     }
                 )
             else:
@@ -498,10 +532,124 @@ def lint_markdown(md: str) -> list[str]:
     return out
 
 
+# STE-80 (phase-3-requirements.md): 20 words in the sections a PRD is read for, 25 elsewhere.
+STRICT_SECTIONS = re.compile(r"problem|proposed|requirement", re.I)
+SLOP = re.compile(r"\b(leverag\w*|utiliz\w*|seamless\w*|robust\w*|comprehensive\w*|streamlin\w*|holistic|"
+                  r"empower\w*|crucial|pivotal|in order to|ensure that|it is worth noting|going forward|"
+                  r"essentially|effectively|genuinely|truly|simply|actually|will be able to|worth stating)\b", re.I)
+PASSIVE = re.compile(r"\b(?:is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?\w+(?:ed|en)\s+by\b", re.I)
+# Lines that are structure, not sentences: the flow breadcrumb, the register/who-and-what
+# labels, image captions and the prototype pointer.
+STYLE_EXEMPT = re.compile(r"^(\*\*(Flow|Who and what|Register|Keyboard path)\b|!\[|Journey prototype|\*\*.*\*\*$)")
+
+
+def lint_style(md: str) -> list[str]:
+    """STE-80 drift: over-long sentences, slop words, `is X-ed by` passives.
+
+    A humanizer pass catches AI tells but not density: sentences grow long while slop
+    words stay rare. Quoted UI copy and code spans count as one word each, since the
+    rules leave them verbatim.
+    """
+    problems: list[str] = []
+    cap = 25
+    for i, ln in enumerate(md.split("\n"), 1):
+        if ln.startswith("#"):
+            cap = 20 if STRICT_SECTIONS.search(ln) else 25
+            continue
+        body = re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", ln).strip()
+        if not body or STYLE_EXEMPT.match(body):
+            continue
+        body = re.sub(r"`[^`]*`|(?<!\*)\*[^*]+\*(?!\*)", "X", body)  # code spans, *quoted copy*
+        body = re.sub(r"\*\*(given|when|then)\*\*\s*", "", body, flags=re.I)
+        for s in re.split(r"(?:(?<=[.!?])|(?<=[.!?]\*\*))\s+(?=[A-Z`*(])", body):
+            w = len(s.split())
+            if w > cap:
+                problems.append(f"line {i}: {w}-word sentence (cap {cap}) — split it: {s[:70]}…")
+            for m in SLOP.findall(s):
+                problems.append(f"line {i}: slop word '{m}' — say the plain thing or cut it")
+            for m in PASSIVE.findall(s):
+                problems.append(f"line {i}: passive '{m}' — name the actor")
+    return problems
+
+
+def _node_text(node: dict) -> str:
+    if node.get("type") == "text":
+        return node.get("text", "")
+    return "".join(_node_text(c) for c in node.get("content", []) or [])
+
+
+def budget_report(md: str, base_dir: Path | None = None) -> tuple[int, list[tuple[str, int, int]], list[tuple[str, int]]]:
+    """Serialized-ADF cost of a PRD, split by shape and by section.
+
+    Placeholder mediaIds are the same 36-char UUID shape as real ones, so the number is
+    exact before anything is uploaded. Returned: total, [(shape, cost, count)] and
+    [(section, cost)], both biggest first.
+    """
+    nodes = md_to_adf(md, lambda src: "0" * 36, base_dir)
+    total = len(json.dumps({"type": "doc", "version": 1, "content": nodes}))
+    by_shape: dict[str, list[int]] = {}
+    by_section: dict[str, int] = {}
+    section = "(before the first heading)"
+    for n in nodes:
+        cost = len(json.dumps(n)) + 1  # + the comma that joins it to its sibling
+        if n.get("type") == "heading":
+            section = _node_text(n)[:48] or section
+        acc = by_shape.setdefault(n.get("type", "?"), [0, 0])
+        acc[0] += cost
+        acc[1] += 1
+        by_section[section] = by_section.get(section, 0) + cost
+    shapes = sorted(((k, v[0], v[1]) for k, v in by_shape.items()), key=lambda r: -r[1])
+    sections = sorted(by_section.items(), key=lambda r: -r[1])
+    return total, shapes, sections
+
+
+def print_budget(md: str, base_dir: Path | None = None, *, sections: int = 6) -> int:
+    """What the description costs, and — when it is too big — what to cut.
+
+    Reported while drafting, not at push time: by then the shape of the document is already
+    decided and the only lever left is deleting content someone needed.
+    """
+    total, shapes, secs = budget_report(md, base_dir)
+    nodes = md_to_adf(md, lambda src: "0" * 36, base_dir)
+    text = sum(len(_node_text(n)) for n in nodes)
+    ratio = total / max(text, 1)          # this document's own shape cost, not an average
+    fits_text = int(ADF_LIMIT / ratio)
+    pct = round(100 * total / ADF_LIMIT)
+    head = ADF_LIMIT - total
+    print(f"budget: {total:,} / {ADF_LIMIT:,} ADF chars ({pct}%) — "
+          + (f"{head:,} to spare" if head >= 0 else f"{-head:,} OVER"))
+    print(f"  visible text: {text:,} chars (~{len(md.split()):,} words) at {ratio:.1f}x shape cost "
+          f"— this shape fits ~{fits_text:,} chars (~{int(fits_text / 6):,} words)")
+    print("  by shape:   " + " · ".join(f"{k} {c:,} ({n})" for k, c, n in shapes))
+    print("  heaviest:   " + " · ".join(f"{s} {c:,}" for s, c in secs[:sections]))
+    if head < 0:
+        tables = next((c for k, c, _ in shapes if k == "table"), 0)
+        print("  Cut SHAPE before words:")
+        if tables:
+            print(f"    - tables cost {tables:,} here. A table cell serializes at ~5x its own text")
+            print("      (~150 chars for ~30 chars of content); the same row as a list item is ~360.")
+        print("    - a list item carries ~200 chars of pure structure, so merging two items that")
+        print("      state one behaviour together saves more than rewording both.")
+        print("    - a paragraph carries ~210. Prose is the cheapest shape per word.")
+        print("    - never drop a screenshot (~220 chars) — the highest value per character here.")
+    return 0 if head >= 0 else 1
+
+
+def jira_body(md: str) -> str:
+    """Drop everything above the first `## ` heading: the H1 and the Status/Date/Epic block.
+
+    Jira already shows the title as the issue summary and carries status, epic and parent in
+    its own fields, so repeating them makes the description open with a duplicate heading and
+    a metadata paragraph instead of "1. Summary". The local PRD.md keeps them.
+    """
+    m = re.search(r"^## ", md, flags=re.M)
+    return md[m.start():] if m else md
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Push a PRD (description + inline screenshots + attachments) to a Jira issue.")
-    ap.add_argument("key", nargs="?", help="issue key, e.g. ABC-123")
-    ap.add_argument("folder", nargs="?")
+    ap.add_argument("key", nargs="?", help="issue key, e.g. ABC-123 (not needed for --lint/--budget)")
+    ap.add_argument("folder", nargs="?", help="PRD folder, or a path straight to a .md file for --lint/--budget")
     ap.add_argument("--check-credentials", action="store_true", help="resolve credentials and print who you are")
     ap.add_argument("--save-credentials", action="store_true", help="store credentials in ~/.config/prd-pro-max/credentials")
     ap.add_argument("--dry-run", action="store_true", help="build the ADF, upload nothing")
@@ -509,12 +657,43 @@ def main() -> None:
     ap.add_argument("--summary", help="new issue title (<=70 chars; hard fail above 80)")
     ap.add_argument("--attach", action="append", default=[], help="extra file to attach (repeatable)")
     ap.add_argument("--version", action="store_true", help="print the skill version and exit")
-    ap.add_argument("--lint", action="store_true", help="check PRD.md against the converter's Markdown subset and exit")
+    ap.add_argument("--lint", action="store_true", help="check PRD.md against the converter's Markdown subset and STE-80, and exit")
+    ap.add_argument("--budget", action="store_true", help="report serialized-ADF size by shape and section, and exit")
     a = ap.parse_args()
 
     if a.version:
         print(skill_version())
         return
+    # --lint / --budget are offline: no key, no credentials, no network. They are meant to
+    # be run WHILE drafting, which is the only time the answer can still change the document.
+    if a.lint or a.budget:
+        target = Path(a.folder or a.key or ".")
+        prd = target if target.suffix == ".md" else target / "PRD.md"
+        if not prd.exists():
+            sys.exit(f"error: no markdown at {prd}")
+        md = jira_body(prd.read_text())
+        rc = 0
+        if a.lint:
+            problems = lint_markdown(md)
+            if problems:
+                print(f"lint {prd}: {len(problems)} problem(s)")
+                for pr in problems:
+                    print("  " + pr)
+                rc = 1
+            else:
+                print(f"lint {prd}: clean — inside the converter's subset")
+            style = lint_style(md)
+            if style:
+                print(f"style {prd}: {len(style)} STE-80 problem(s)")
+                for pr in style:
+                    print("  " + pr)
+                rc = 1
+            else:
+                print(f"style {prd}: clean — STE-80")
+        if a.budget:
+            rc = print_budget(md, prd.parent) or rc
+        sys.exit(rc)
+
     if a.save_credentials:
         save_credentials()
         return
@@ -522,24 +701,9 @@ def main() -> None:
         check_credentials()
         return
     if not a.key:
-        ap.error("an issue key is required (or use --check-credentials / --save-credentials)")
+        ap.error("an issue key is required (or use --lint / --budget / --check-credentials / --save-credentials)")
     if not re.fullmatch(r"[A-Z][A-Z0-9_]+-\d+", a.key):
         sys.exit(f"error: {a.key!r} does not look like a Jira issue key (expected e.g. ABC-123)")
-
-    if a.lint:
-        if not a.folder:
-            sys.exit("error: --lint needs the PRD folder")
-        prd = Path(a.folder).resolve() / "PRD.md"
-        if not prd.exists():
-            sys.exit(f"error: no PRD.md in {a.folder}")
-        issues = lint_markdown(prd.read_text())
-        if issues:
-            print(f"{len(issues)} construct(s) the ADF converter cannot carry:")
-            for pr in issues:
-                print(f"  ! {pr}")
-            sys.exit(1)
-        print("PRD.md is inside the converter's Markdown subset")
-        return
 
     if a.summary and len(a.summary) > 80:
         sys.exit(f"error: --summary is {len(a.summary)} chars; the hard ceiling is 80 (aim for <=70)")
@@ -637,7 +801,7 @@ def main() -> None:
         prd = folder / "PRD.md"
         if not prd.exists():
             sys.exit(f"error: no PRD.md in {folder}")
-        body_md = prd.read_text()
+        body_md = jira_body(prd.read_text())
         for pr in lint_markdown(body_md):
             print(f"  ! {pr}")
         # a tmp/ path means nothing to a reader — point at the attachment instead
@@ -673,10 +837,27 @@ def main() -> None:
             return uploaded[key]
         _, media_id = upload(p)
         uploaded[key] = media_id
+        if ledger:  # written per upload, so a push that fails later can still reuse it
+            ledger.write_text(json.dumps(uploaded, indent=2))
         print(f"  uploaded {src}")
         return media_id
 
-    adf = {"type": "doc", "version": 1, "content": md_to_adf(body_md, media_for)} if body_md else None
+    # Measure first, with a placeholder id per image, so an over-limit document fails here
+    # instead of after uploading screenshots the failed PUT would orphan on the issue.
+    # Placeholder and real mediaIds are both 36-char UUIDs, so the measurement is exact.
+    if body_md:
+        size = len(json.dumps({"type": "doc", "version": 1,
+                               "content": md_to_adf(body_md, lambda src: "0" * 36, folder)}))
+        print_budget(body_md, folder)
+        if size > ADF_LIMIT and not a.dry_run:
+            sys.exit(
+                f"error: description is {size} characters of ADF, {size - ADF_LIMIT} over Jira's "
+                f"{ADF_LIMIT} limit -- nothing uploaded.\n"
+                "  Cut shape before words: tables to lists, then merge list items that state one\n"
+                "  behaviour (prd-template.md cut order)."
+            )
+
+    adf = {"type": "doc", "version": 1, "content": md_to_adf(body_md, media_for, folder)} if body_md else None
 
     if a.dry_run:
         n_media = json.dumps(adf).count('"type": "media"') if adf else 0

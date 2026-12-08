@@ -14,7 +14,7 @@ than no prototype.
 ## When to build one
 
 Whenever the PRD involves any UI interaction, new screen, changed screen, drawer, modal
-or nav change — **offer it, don't assume**. Ask with `AskUserQuestion`: "This PRD changes
+or nav change — **offer it, don't assume**. Ask (phase 4 step 1): "This PRD changes
 the UI. Build a clickable journey prototype (home → …) in the PRD folder?" Only build
 after a yes, and build it into the *same* PRD folder.
 
@@ -23,7 +23,7 @@ after a yes, and build it into the *same* PRD folder.
 Paths come from `workspace.sh`; nothing below is hardcoded.
 
 ```bash
-A="$HOME/.claude/skills/prd-pro-max/assets"
+A="$PRD_PRO_MAX_DIR/assets"
 eval "$(bash "$A/workspace.sh")"          # → PRD_WORKSPACE, PRD_DRAFTS, PRD_CHROME…
 D="$PRD_DRAFTS/<KEY>-<slug>"              # the PRD folder
 ```
@@ -39,6 +39,7 @@ D="$PRD_DRAFTS/<KEY>-<slug>"              # the PRD folder
 | Shot list | `$D/journey.shots.mjs` ← `assets/journey-shots-template.mjs` |
 | Selector overrides (optional) | `<repo-root>/.prd-pro-max/journey.contract.mjs`, or `$D/journey.contract.mjs` |
 | Screenshots | `$D/screens/*.png` + `screens.md` |
+| Contact sheet (every shot on one image) | `$D/qa-artifacts/contact-sheet.png` (`round-sheet.png` for an `--only` round) |
 | QA runner | `assets/qa-journey.mjs` |
 | Screenshot shooter | `assets/shoot-journey.mjs` |
 | Selector contract + defaults | `assets/journey-contract.mjs` |
@@ -182,6 +183,15 @@ misreading the prototype exists to prevent.
     - The `current` branch is subject to rules 1 and 9 like everything else: it is what
       the code does **today**, read from the real page — not a strawman that makes the
       proposal look better.
+    - **Build `current` from today's code, not a design-system re-drawing of it.** A "before"
+      rebuilt from fresh primitives looks like the proposal with a few things missing. Go
+      down this ladder and stop at the first rung that renders: (1) **import the real
+      component**, with stub providers and fixture data for what it reads (data client,
+      flags, i18n, router); (2) **import its children** when the page-level component is
+      wired to too much (auth, a canvas, a socket), laid out with the parent's own markup;
+      (3) **transcribe last** — copy the parent's markup and class names verbatim, with a
+      `source: <path>:<line>` comment over each block. A real component can make
+      `journey.html` heavy; that is the price of an honest "before".
     - Brand-new screen with no predecessor? Omit the switch; the PRD carries proposed-state
       shots only, and the caption says so. Do not invent a "before" that never existed.
 
@@ -196,10 +206,34 @@ Prefer, in order: a single-file build target the repo already has → esbuild fr
 own `node_modules` → plain HTML authored by hand. The template documents all three plus the
 utility-CSS traps. Write it once per repo and reuse it for every PRD.
 
+## Legacy-stack screens
+
+When a touched screen still renders with an older UI stack than the rest of the app (a
+previous component library, hand-rolled styles the design system has since replaced), the
+user has chosen (`phase-4-ux-prototype.md` step 1) between:
+- **New design system** — build the proposed variant from the current design system. The
+  `current` variant is still what today's code renders (rule 10), so the before/after pair
+  does not overstate the change.
+- **Existing design** — build the proposed variant on the old stack too, copying the real
+  page's structure, labels and spacing, so the change is the only difference. If the build
+  cannot resolve the old stack's imports, stop and report it; do not redraw the screen in the
+  design system.
+
+When the two variants use different stacks, say which in each shot's caption.
+
+## Layout options
+
+While the user is choosing a layout for the key screen (phase 4 step 4), build 2–3 options in
+the same journey: hold an `option` state (`'A' | 'B' | 'C'`) next to `variant`, branch the
+changed part on it, and expose the switch as `[data-journey-option="B"]` buttons in the
+annotation bar (outside the app chrome, rule 8). A shot takes `option: 'B'`. Each option is
+complete — states and copy — but only as deep as the comparison needs. Once the user picks,
+delete the switch and the other branches.
+
 ## Step 6 — QA it
 
 ```bash
-A="$HOME/.claude/skills/prd-pro-max/assets"
+A="$PRD_PRO_MAX_DIR/assets"
 node "$A/qa-journey.mjs" --dir "$D" --build          # build + QA this journey
 node "$A/qa-journey.mjs" --dir "$PRD_DRAFTS" --build # every journey below (depth 3)
 # flags: --headful (watch it)  --devices desktop,mobile  --widths 1280,768,390  --no-a11y
@@ -253,13 +287,16 @@ and no login.
 ```bash
 cp "$A/journey-shots-template.mjs" "$D/journey.shots.mjs"   # once, then fill in
 node "$A/qa-journey.mjs"    --dir "$D" --build              # build + QA first
-node "$A/shoot-journey.mjs" --dir "$D"                      # → $D/screens/*.png + screens.md
+node "$A/shoot-journey.mjs" --dir "$D"                      # → $D/screens/*.png + screens.md + contact sheet
+node "$A/shoot-journey.mjs" --dir "$D" --only 02-a,03-b     # a review round: changed shots + round-sheet.png
 ```
 
-Each entry is `{ name, caption, variant?, at?, selector?, device?, viewport?, dark?, rtl?,
-reducedMotion? }`; every shot reloads the page, applies the device and media emulation, flips
-the Current/Proposed switch, drives the journey with real clicks, and writes
-`screens/<name>.png`. `device` defaults to the register's primary device, so a consumer PRD
+Each entry is `{ name, caption, variant?, option?, at?, selector?, device?, viewport?, dark?,
+rtl?, reducedMotion? }`; every shot reloads the page, applies the device and media emulation,
+flips the Current/Proposed (and Option) switch, drives the journey with real clicks, and writes
+`screens/<name>.png`. After the run, `qa-artifacts/contact-sheet.png` holds every shot,
+downscaled and captioned: **look at that one image, not each PNG**; open a full-size shot only
+for a defect the sheet cannot show. `device` defaults to the register's primary device, so a consumer PRD
 gets phone screenshots without asking. `dark` uses the prototype's `data-journey-theme`
 control when it has one and the emulated `prefers-color-scheme` when it does not — and fails
 only if neither produces a dark page, so a localised or icon-only toggle is no longer a
@@ -277,6 +314,17 @@ Rules:
   uncaptioned screenshot is decoration.
 - **Full page by default.** Crop with `selector` only when the change is a small control
   and the full page would hide it — never to crop away context that weakens the case.
+- **Read it at the size it will be seen**: trackers and wikis render images at roughly column
+  width (~700–900px). If the changed control is unreadable at that size, keep the full-page
+  shot for context **and** add a second, cropped shot of the panel where the change happens.
+  A crop keeps the story whole — title, action and result are never cut, only surrounding
+  chrome runs off; move the selector rather than slicing a value in half.
+- **Shoot the state that tells the story on its own**: the result left on screen after the
+  action, never a frame caught mid-transition (a toast half-faded, a spinner still turning).
+  Give `at()` a wait for the settle, not a fixed delay.
+- **A fresh page per width** — targets, clips and overlays can differ between a page loaded at
+  a width and one resized to it. `shoot-journey.mjs` reloads per shot; a custom `at()` must not
+  reuse a page across viewports.
 - **A full-page shot cannot see an overlay's own scroll.** Reset it in the shot's `at()`
   before capturing, or the top of the drawer is missing from the image.
 - **Re-shoot after every prototype edit.** A stale screenshot next to a fresh prototype is
@@ -288,10 +336,10 @@ Rules:
 While the PRD is local, add a line under its UX section:
 `Journey prototype: ./journey.html (open offline — home → <feature> flow)`.
 
-On push (SKILL.md step 6), `jira-push.py --attach journey.html` uploads it and rewrites
+On push (`jira-push.md`), `jira-push.py --attach journey.html` uploads it and rewrites
 that local path to `Journey prototype: attached as journey.html — download and open in a
 browser.` automatically. Rebuild and re-run QA first: an attachment is a published
 artifact, so a stale or QA-failing HTML is worse than none.
 
 The `screens/*.png` go up in the same command and render **inline in the description** as
-ADF media nodes — not as "attached as …" pointers. See SKILL.md step 6.
+ADF media nodes — not as "attached as …" pointers. See `jira-push.md`.
